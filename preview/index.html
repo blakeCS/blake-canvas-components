@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blake Canvas Components: preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; color: #222; background: #f2f3f5; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #d5d8dc; }
+  header h1 { font-size: 16px; margin: 0 auto 0 0; }
+  header label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  header input[type=text] { width: 80px; padding: 4px 6px; }
+  .layout { display: grid; grid-template-columns: 190px 320px minmax(0, 1fr); height: calc(100vh - 49px); }
+  nav, .form, .stage { overflow-y: auto; }
+  nav { background: #fff; border-right: 1px solid #d5d8dc; padding: 10px; }
+  nav h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; margin: 14px 6px 4px; }
+  nav h2:first-child { margin-top: 2px; }
+  nav button { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 4px; background: none; font: inherit; cursor: pointer; }
+  nav button:hover { background: #eef1f4; }
+  nav button[aria-current=true] { background: #175788; color: #fff; }
+  .form { background: #fafbfc; border-right: 1px solid #d5d8dc; padding: 14px; }
+  .form h2 { font-size: 15px; margin: 0 0 4px; }
+  .form h3 { font-size: 13px; margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid #d5d8dc; }
+  .form .desc { margin: 0 0 12px; color: #555; font-size: 13px; }
+  .field { margin-bottom: 10px; }
+  .field > label { display: block; font-size: 12px; color: #444; margin-bottom: 3px; }
+  .field input[type=text], .field textarea, .field select { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #b8bec6; border-radius: 4px; background: #fff; }
+  .field textarea { min-height: 70px; resize: vertical; }
+  .field.toggle label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #222; }
+  fieldset { border: 1px solid #cfd4da; border-radius: 4px; margin: 0 0 8px; padding: 8px 10px 2px; background: #fff; }
+  legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
+  .small { font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #b8bec6; border-radius: 4px; background: #fff; cursor: pointer; }
+  .small:disabled { opacity: .45; cursor: default; }
+  .list-head { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 6px; font-size: 12px; font-weight: 600; }
+  .item-foot { text-align: right; margin-bottom: 8px; }
+  .swatches, .icons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatch { width: 28px; height: 28px; padding: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #b8bec6; cursor: pointer; }
+  .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #222; }
+  .icon-opt { min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid #b8bec6; border-radius: 4px; background: #fff; color: #222; font: inherit; font-size: 14px; cursor: pointer; }
+  .icon-opt[aria-pressed=true] { background: #175788; border-color: #175788; color: #fff; }
+  .stage { padding: 16px; }
+  .stage > h2, .source-head h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; margin: 0 0 6px; }
+  .note { font-size: 12px; color: #555; margin: 6px 0 16px; }
+  /* Approximates the Canvas content area. */
+  #preview { background: #fff; border: 1px solid #d5d8dc; padding: 20px; font-family: Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; color: #2d3b45; }
+  #preview hr { border: 0; border-top: 1px solid #c7cdd1; margin: 16px 0; }
+  /* Canvas supplies these icons from its own icon font. These are stand-ins. */
+  #preview i[class^="icon-"] { font-style: normal; }
+  #preview i.icon-edit::before { content: '✎'; }
+  #preview i.icon-stats::before { content: '▥'; }
+  #preview i.icon-audio::before { content: '♪'; }
+  #preview i.icon-video::before { content: '▶'; }
+  #preview i.icon-document::before { content: '▤'; }
+  #preview i.icon-discussion::before { content: '❝'; }
+  #preview i.icon-quiz::before { content: '?'; }
+  #preview i.icon-group::before { content: '☻'; }
+  #preview i.icon-link::before { content: '∞'; }
+  #preview i.icon-calendar-month::before { content: '▦'; }
+  /* Editing outlines: drawn by this page only. They are not in the HTML. */
+  #preview.outlines .bk-columns, #preview.outlines .bk-weeks { outline: 2px dashed #8a6d00; outline-offset: 3px; }
+  #preview.outlines .bk-col { outline: 1px dotted #c0392b; outline-offset: 1px; }
+  #preview.outlines [data-bk] { box-shadow: 0 0 0 1px rgba(23, 87, 136, .55); }
+  .source-head { display: flex; align-items: center; gap: 10px; margin: 18px 0 6px; }
+  .source-head h2 { margin: 0 auto 0 0; }
+  #source { width: 100%; height: 180px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 8px; border: 1px solid #b8bec6; border-radius: 4px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; height: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Blake Canvas Components <span id="version" style="font-weight: normal; color: #6b7280;"></span></h1>
+  <label>Course ID <input type="text" id="courseId" value="11765"></label>
+  <label><input type="checkbox" id="outlines"> Show editing outlines</label>
+</header>
+<div class="layout">
+  <nav id="nav" aria-label="Templates and components"></nav>
+  <div class="form" id="form"></div>
+  <div class="stage">
+    <h2>Preview</h2>
+    <div id="preview"></div>
+    <p class="note">Assignment header icons come from the Canvas icon font, so the symbols shown here are stand-ins. Fonts and spacing around the component are approximate.</p>
+    <div class="source-head">
+      <h2>HTML that would be inserted</h2>
+      <span id="size" class="note" style="margin: 0;"></span>
+      <button class="small" id="copy">Copy HTML</button>
+    </div>
+    <textarea id="source" readonly aria-label="HTML source"></textarea>
+  </div>
+</div>
+
+<script src="../src/tokens.js"></script>
+<script src="../src/parts.js"></script>
+<script src="../src/components.js"></script>
+<script src="../src/form.js"></script>
+<script>
+(function () {
+  const $ = function (id) { return document.getElementById(id); };
+  const values = {};                 // field values, kept per component id
+  let current = { kind: 'template', id: 'homepage' };
+
+  Object.assign(values, BK.allDefaults());
+  $('version').textContent = 'v' + BK.version;
+
+  const el = BK.form.el;
+
+  function ctx() {
+    return { origin: 'https://blake.instructure.com', courseId: $('courseId').value.trim() };
+  }
+
+  function renderPreview() {
+    const html = current.kind === 'template'
+      ? BK.renderTemplate(current.id, values, ctx())
+      : BK.render(current.id, values[current.id], ctx());
+    $('preview').innerHTML = html;
+    $('source').value = html;
+    $('size').textContent = html.length.toLocaleString() + ' characters';
+  }
+
+  function componentForm(id, headingTag, part) {
+    return BK.form.build(id, values[part ? part.key : id], {
+      headingTag: headingTag, onChange: renderPreview, onStructure: refresh,
+      title: part && part.title, resetTo: part && function () { return BK.partDefaults(part); },
+    });
+  }
+
+  function renderForm() {
+    const form = $('form');
+    const top = form.scrollTop;
+    form.textContent = '';
+    if (current.kind === 'template') {
+      const tpl = BK.templates[current.id];
+      form.append(el('h2', { textContent: tpl.name + ' template' }),
+        el('p', { className: 'desc', textContent: 'The whole page, built from the components below.' }));
+      BK.templateParts(current.id).forEach(function (part) { form.append(componentForm(part.component, 'h3', part)); });
+    } else {
+      form.append(componentForm(current.id, 'h2'));
+    }
+    form.scrollTop = top;
+  }
+
+  function renderNav() {
+    const nav = $('nav');
+    nav.textContent = '';
+    function item(kind, id, name) {
+      const b = el('button', { textContent: name });
+      b.setAttribute('aria-current', String(current.kind === kind && current.id === id));
+      b.addEventListener('click', function () {
+        current = { kind: kind, id: id };
+        $('form').scrollTop = 0;
+        refresh();
+      });
+      return b;
+    }
+    nav.append(el('h2', { textContent: 'Page templates' }));
+    Object.values(BK.templates).forEach(function (t) { nav.append(item('template', t.id, t.name)); });
+    const groups = {};
+    Object.values(BK.components).forEach(function (c) { (groups[c.group] = groups[c.group] || []).push(c); });
+    ['Homepage', 'Assignment', 'Daily', 'Basic', 'Layout'].forEach(function (g) {
+      nav.append(el('h2', { textContent: g + ' components' }));
+      (groups[g] || []).forEach(function (c) { nav.append(item('component', c.id, c.name)); });
+    });
+  }
+
+  function refresh() { renderNav(); renderForm(); renderPreview(); }
+
+  $('courseId').addEventListener('input', renderPreview);
+  $('outlines').addEventListener('change', function () {
+    $('preview').classList.toggle('outlines', $('outlines').checked);
+  });
+  $('copy').addEventListener('click', function () {
+    navigator.clipboard.writeText($('source').value).then(function () {
+      $('copy').textContent = 'Copied';
+      setTimeout(function () { $('copy').textContent = 'Copy HTML'; }, 1200);
+    });
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

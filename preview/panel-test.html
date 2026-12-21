@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel test with a stand-in editor</title>
+<style>
+  body { font-family: Lato, Helvetica, Arial, sans-serif; margin: 24px; color: #2d3b45; }
+  #editor { border: 1px solid #c7cdd1; min-height: 300px; padding: 16px; }
+  #editor hr { border: 0; border-top: 1px solid #c7cdd1; margin: 16px 0; }
+</style>
+</head>
+<body>
+<h1 style="font-size: 20px;">Panel test (stand-in editor, not Canvas)</h1>
+<p>This page imitates the parts of the Canvas editor that the panel calls, so the panel can be checked without Canvas.</p>
+<div id="editor" contenteditable="true"><p><br></p></div>
+
+<script>
+// A minimal imitation of the TinyMCE editor object that Canvas provides.
+(function () {
+  const body = document.getElementById('editor');
+  let levels = [body.innerHTML];
+  let at = 0;
+  function snapshot() {
+    if (body.innerHTML === levels[at]) return;
+    levels = levels.slice(0, at + 1);
+    levels.push(body.innerHTML);
+    at = levels.length - 1;
+  }
+  body.addEventListener('input', snapshot);
+  const ed = {
+    getBody: function () { return body; },
+    getDoc: function () { return document; },
+    isHidden: function () { return false; },
+    focus: function () { body.focus(); },
+    nodeChanged: function () {},
+    // Like TinyMCE, content goes in at the cursor. An empty paragraph that
+    // holds the cursor is replaced by the new content.
+    insertContent: function (html) {
+      const sel = window.getSelection();
+      const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+      const inside = range && body.contains(range.startContainer);
+      const empty = body.textContent.trim() === '' && !body.querySelector('img, table, hr');
+      if (empty) { body.innerHTML = html; return; }
+      if (!inside) { body.insertAdjacentHTML('beforeend', html); return; }
+      const holder = document.createElement('div');
+      holder.innerHTML = html;
+      const frag = document.createDocumentFragment();
+      while (holder.firstChild) frag.appendChild(holder.firstChild);
+      let block = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      if (block !== body && block.tagName === 'P' && block.textContent.trim() === '') {
+        block.parentNode.replaceChild(frag, block);
+      } else {
+        range.deleteContents();
+        range.insertNode(frag);
+      }
+    },
+    selection: {
+      getNode: function () {
+        const sel = window.getSelection();
+        if (!sel.rangeCount || !body.contains(sel.anchorNode)) return body;
+        return sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+      },
+      setCursorLocation: function (node, offset) {
+        const range = document.createRange();
+        range.setStart(node, offset || 0);
+        range.collapse(true);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        body.focus();
+      },
+    },
+    undoManager: {
+      transact: function (fn) { fn(); snapshot(); },
+      undo: function () { if (at > 0) body.innerHTML = levels[--at]; },
+      redo: function () { if (at < levels.length - 1) body.innerHTML = levels[++at]; },
+      hasUndo: function () { return at > 0; },
+      hasRedo: function () { return at < levels.length - 1; },
+    },
+  };
+  window.tinymce = { activeEditor: ed };
+})();
+</script>
+<script src="../dist/blake-components.user.js"></script>
+</body>
+</html>

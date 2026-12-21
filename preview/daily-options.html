@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily overview: three row options</title>
+<style>
+  body { margin: 0; padding: 24px; background: #eceef1; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #222; }
+  .option { max-width: 980px; margin: 0 auto 40px; }
+  .option > h1 { font-size: 18px; margin: 0 0 4px; }
+  .option > p.note { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .canvas { background: #fff; border: 1px solid #d5d8dc; padding: 24px; font-family: Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; color: #2d3b45; }
+  .canvas hr { border: 0; border-top: 1px solid #c7cdd1; margin: 10px 0 16px; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+(function () {
+  var T = {
+    green: { bg: '#f6faf8', border: '#bdd7ce', accent: '#3d6f3a' },
+    blue: { bg: '#f6f9fc', border: '#bfd2e4', accent: '#175788' },
+    tan: { bg: '#faf8f6', border: '#d8c9bd', accent: '#7a5b2f' }
+  };
+  var SERIF = "Georgia, 'Times New Roman', serif";
+
+  // Sample lesson, modeled on the outline of the two example pages.
+  var SECTIONS = [
+    { title: 'Getting Started', theme: 'green', rows: [
+      ['Calendar Review', '<strong>This week</strong><br>1. Guest speakers<br>2. Interview practice and work time<br>3. Interview final and week 2 check-in'],
+      ['Collect Articles', 'Submit your second annotated article. Make sure it is also uploaded to Canvas.']
+    ] },
+    { title: "Today's Plan", theme: 'blue', rows: [
+      ['Interview', 'Take out the draft of your interview questions and practice asking at least three with a partner.'],
+      ['Finalize Questions', 'Your final interview questions are due on the Interview Form by Friday. <a style="color: #175788;" href="#">Find that assignment here</a>.'],
+      ['Article #3', 'Complete your final research journal assignment.']
+    ] },
+    { title: 'Closing / Next Time', theme: 'tan', rows: [
+      ['Homework', 'Bring your finished interview questions to the next class.']
+    ] }
+  ];
+
+  function header() {
+    return '<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: baseline;">' +
+      '<h2 style="margin: 0; font-family: ' + SERIF + '; font-size: 24px; line-height: 1.2; color: #222222;">14.2 Interview Practice and Work Time</h2>' +
+      '<p style="margin: 0; font-family: ' + SERIF + '; font-size: 16px; color: #175788;">Wednesday, April 22</p></div><hr>';
+  }
+
+  function targets() {
+    var t = T.green;
+    return '<section style="background-color: ' + t.bg + '; border: 1px solid ' + t.border + '; border-radius: 4px; padding: 16px; margin: 0 0 20px 0;">' +
+      '<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">' +
+      '<span style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background-color: ' + t.accent + '; color: #fff; font-size: 14px;">★</span>' +
+      '<h2 style="margin: 0; font-family: ' + SERIF + '; font-size: 18px; color: #222222;">Learning Targets</h2></div>' +
+      '<p style="margin: 0 0 6px 0; font-size: 15px; color: #4e4e4e;">By the end of today, I can:</p>' +
+      '<ol style="margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.6; color: #222222;"><li>Ask open-ended interview questions.</li><li>Give a partner useful feedback on their questions.</li></ol></section>';
+  }
+
+  function heading(text) {
+    return '<h2 style="margin: 0 0 8px 0; font-family: ' + SERIF + '; font-size: 22px; line-height: 1.2; color: #222222;">' + text + '</h2>';
+  }
+
+  var LABEL = 'flex: 1 1 150px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; color: #ffffff; font-family: ' + SERIF + '; font-size: 16px; line-height: 1.3;';
+  var DETAILS = 'flex: 5 1 320px; min-width: 0; padding: 12px 16px; font-size: 15px; line-height: 1.5; color: #222222;';
+
+  function page(sectionHtml) {
+    return header() + targets() + SECTIONS.map(function (s) {
+      return '<section style="margin: 0 0 22px 0;">' + heading(s.title) + sectionHtml(s, T[s.theme]) + '</section>';
+    }).join('');
+  }
+
+  // Option 1: two separate rounded boxes per row, no border on the light box.
+  function option1() {
+    return page(function (s, t) {
+      return s.rows.map(function (r) {
+        return '<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">' +
+          '<div style="' + LABEL + ' background-color: ' + t.accent + '; border-radius: 4px;"><strong>' + r[0] + '</strong></div>' +
+          '<div style="' + DETAILS + ' background-color: ' + t.bg + '; border-radius: 4px;">' + r[1] + '</div></div>';
+      }).join('');
+    });
+  }
+
+  // Option 2: each row is one joined bar with its four outer corners rounded.
+  function option2() {
+    return page(function (s, t) {
+      return s.rows.map(function (r) {
+        return '<div style="display: flex; flex-wrap: wrap; margin-bottom: 6px; border-radius: 6px; overflow: hidden;">' +
+          '<div style="' + LABEL + ' background-color: ' + t.accent + ';"><strong>' + r[0] + '</strong></div>' +
+          '<div style="' + DETAILS + ' background-color: ' + t.bg + ';">' + r[1] + '</div></div>';
+      }).join('');
+    });
+  }
+
+  // Option 3: the whole section is one block with its four outer corners
+  // rounded. Thin white lines separate the rows.
+  function option3() {
+    return page(function (s, t) {
+      return '<div style="border-radius: 6px; overflow: hidden;">' + s.rows.map(function (r, i) {
+        return '<div style="display: flex; flex-wrap: wrap;' + (i ? ' border-top: 3px solid #ffffff;' : '') + '">' +
+          '<div style="' + LABEL + ' background-color: ' + t.accent + ';"><strong>' + r[0] + '</strong></div>' +
+          '<div style="' + DETAILS + ' background-color: ' + t.bg + ';">' + r[1] + '</div></div>';
+      }).join('') + '</div>';
+    });
+  }
+
+  var options = [
+    ['Option 1: separate boxes, no border', 'The current layout with the thin border removed from the light box. The label and the details are two rounded boxes with a white gap between them.', option1],
+    ['Option 2: each row is one rounded bar', 'The label and details touch. Only the four outer corners of each row are rounded. White gaps separate the rows.', option2],
+    ['Option 3: each section is one rounded block', 'All rows in a section are joined. Only the four outer corners of the section are rounded, and thin white lines separate the rows.', option3]
+  ];
+  document.getElementById('out').innerHTML = options.map(function (o) {
+    return '<div class="option"><h1>' + o[0] + '</h1><p class="note">' + o[1] + '</p><div class="canvas">' + o[2]() + '</div></div>';
+  }).join('');
+})();
+</script>
+</body>
+</html>
