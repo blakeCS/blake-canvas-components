@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blake Canvas Components
 // @namespace    blake-canvas-components
-// @version      0.13.0
+// @version      0.13.1
 // @description  Side panel that inserts Blake upper school page components into the Canvas editor.
 // @match        https://blake.instructure.com/*
 // @grant        unsafeWindow
@@ -18,7 +18,7 @@
 (function (root) {
   const BK = (root.BK = root.BK || {});
 
-  BK.version = '0.13.0';
+  BK.version = '0.13.1';
 
   // Each theme: bg (card background), border, accent (icon square, solid
   // button, table header), link, soft (soft button background), line (row
@@ -1450,7 +1450,10 @@
     return n || null;
   }
   function sig(el) {
-    return el.tagName + '|' + (el.getAttribute('data-bk') || '') + '|' + (el.hasAttribute('data-bk-slot') ? 'slot' : '');
+    // A numbered and a bulleted list count as the same thing, so list items
+    // added in the page stay in the list when the form switches its style.
+    const tag = el.tagName === 'OL' || el.tagName === 'UL' ? 'LIST' : el.tagName;
+    return tag + '|' + (el.getAttribute('data-bk') || '') + '|' + (el.hasAttribute('data-bk-slot') ? 'slot' : '');
   }
 
   // Renders the component with markers in place of its texts and records the

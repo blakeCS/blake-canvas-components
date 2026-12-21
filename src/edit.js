@@ -64,7 +64,10 @@
     return n || null;
   }
   function sig(el) {
-    return el.tagName + '|' + (el.getAttribute('data-bk') || '') + '|' + (el.hasAttribute('data-bk-slot') ? 'slot' : '');
+    // A numbered and a bulleted list count as the same thing, so list items
+    // added in the page stay in the list when the form switches its style.
+    const tag = el.tagName === 'OL' || el.tagName === 'UL' ? 'LIST' : el.tagName;
+    return tag + '|' + (el.getAttribute('data-bk') || '') + '|' + (el.hasAttribute('data-bk-slot') ? 'slot' : '');
   }
 
   // Renders the component with markers in place of its texts and records the
