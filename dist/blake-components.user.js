@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blake Canvas Components
 // @namespace    blake-canvas-components
-// @version      0.10.1
+// @version      0.11.0
 // @description  Side panel that inserts Blake upper school page components into the Canvas editor.
 // @match        https://blake.instructure.com/*
 // @grant        unsafeWindow
@@ -18,7 +18,7 @@
 (function (root) {
   const BK = (root.BK = root.BK || {});
 
-  BK.version = '0.10.1';
+  BK.version = '0.11.0';
 
   // Each theme: bg (card background), border, accent (icon square, solid
   // button, table header), link, soft (soft button background), line (row
@@ -1221,8 +1221,18 @@
     return out;
   };
 
+  // The form values are stored on the component's outer tag as data-bk-v, so
+  // the panel can reopen the form for a component already in the page.
+  // Students do not see the attribute. A single agenda activity stores none:
+  // its section holds the values for all of its activities.
   BK.render = function (id, values, ctx, children) {
-    return components[id].render(values || BK.defaults(id), ctx || BK.defaultContext, children);
+    const v = values || BK.defaults(id);
+    const html = components[id].render(v, ctx || BK.defaultContext, children);
+    if (id === 'agenda-row') return html;
+    return html.replace(/^<([a-z0-9]+)((?:\s[^>]*)?)>/i, function (m, tag, rest) {
+      return '<' + tag + rest + (/data-bk="/.test(rest) ? '' : ' data-bk="' + id + '"') +
+        ' data-bk-v="' + esc(JSON.stringify(v)) + '">';
+    });
   };
 
   // valuesById maps each component id in the template to its field values.
@@ -1444,6 +1454,8 @@
     '.acts .who strong { color: #222; }',
     '.acts button { width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }',
     '.acts button.danger { color: #a12622; }',
+    '.note { margin: 0 0 8px; padding: 8px 10px; background: #eef4fa; border-left: 3px solid #175788; font-size: 12px; line-height: 1.4; color: #222; }',
+    '.note.warn { background: #fbf1ef; border-left-color: #a12622; }',
     '.mine { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }',
     '.status { min-height: 18px; padding: 6px 12px 0; font-size: 12px; color: #2c5c2b; }',
     '.status.warn { color: #a12622; }',
@@ -1880,7 +1892,7 @@
     const node = currentComponent();
     ui.who.textContent = '';
     if (node) ui.who.append('Selected: ', el('strong', { textContent: componentName(node) }));
-    else ui.who.textContent = 'Click in a component to move, copy or delete it';
+    else ui.who.textContent = 'Click in a component to edit, move, copy or delete it';
     ui.actButtons.forEach(function (b) { b.disabled = !node; });
     ui.undo.disabled = !(ed && ed.undoManager.hasUndo());
     ui.redo.disabled = !(ed && ed.undoManager.hasRedo());
@@ -1899,7 +1911,72 @@
   }
 
   // Inserts the component or page whose form is open, using the form's values.
+  /* ---------- Editing a component already in the page ---------- */
+
+  function plainText(node) {
+    return node.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  // What is inside each column now, so an edited Columns row keeps it.
+  function slotContents(node) {
+    if (node.getAttribute('data-bk') !== 'columns') return undefined;
+    return Array.prototype.filter.call(node.children, function (c) { return c.hasAttribute('data-bk-slot'); })
+      .map(function (c) { return c.innerHTML; });
+  }
+
+  // Opens the form for the component the cursor is in, filled with the values
+  // it was inserted with.
+  function startEdit() {
+    const ed = editor();
+    if (!ed) return say('Open a page or assignment for editing first.', true);
+    const inside = currentComponent();
+    if (!inside) return say('Click inside a component first.', true);
+    const body = ed.getBody();
+    let node = inside;
+    while (node && node !== body && !(node.getAttribute && node.getAttribute('data-bk-v'))) node = node.parentElement;
+    if (!node || node === body) {
+      return say('This ' + componentName(inside) + ' was inserted before editing was available, so its form cannot ' +
+        'be reopened. Change its text in the page, or insert a new one.', true);
+    }
+    const id = node.getAttribute('data-bk');
+    let stored = null;
+    try { stored = JSON.parse(node.getAttribute('data-bk-v')); } catch (e) { stored = null; }
+    if (!BK.components[id] || !stored || typeof stored !== 'object') {
+      return say('The saved settings for this component could not be read. Change it in the page instead.', true);
+    }
+    const vals = Object.assign(BK.defaults(id), stored);
+    // Compare the page's text with what the stored values produce. A
+    // difference means someone typed in the component after inserting it.
+    const holder = ed.getDoc().createElement('div');
+    holder.innerHTML = BK.render(id, vals, context(), slotContents(node));
+    const changed = plainText(holder) !== plainText(node);
+    go({ kind: 'component', id: id, editing: node, values: vals, changed: changed });
+  }
+
+  function updateCurrent() {
+    const ed = editor();
+    const node = view.editing;
+    const name = BK.components[view.id].name;
+    if (!ed || !node || !node.isConnected) {
+      return say('That ' + name + ' is no longer in the page as it was. Click in it and choose Edit again.', true);
+    }
+    let fresh = null;
+    ed.undoManager.transact(function () {
+      const holder = ed.getDoc().createElement('div');
+      holder.innerHTML = BK.render(view.id, view.values, context(), slotContents(node));
+      fresh = holder.firstElementChild;
+      node.parentNode.replaceChild(fresh, node);
+    });
+    view.editing = fresh;
+    if (view.changed) { view.changed = false; renderBody(); }
+    cursorInto(ed, fresh);
+    if (ed.nodeChanged) ed.nodeChanged();
+    say('Updated ' + name + '. Use Undo to go back.');
+    syncButtons();
+  }
+
   function insertCurrent() {
+    if (view.editing) return updateCurrent();
     if (view.kind === 'template') {
       insert(BK.renderTemplate(view.id, values, context()), 'the ' + BK.templates[view.id].name + ' page');
     } else if (view.kind === 'component') {
@@ -1999,6 +2076,18 @@
         }, opts)));
       });
     } else {
+      if (view.editing) {
+        const what = BK.components[view.id].name;
+        body.append(el('p', { className: 'note', textContent:
+          'You are editing the ' + what + ' that is already in the page. Update rebuilds it from this form.' }));
+        if (view.changed) {
+          body.append(el('p', { className: 'note warn', textContent:
+            'Its text was changed in the page after it was inserted. Update replaces those changes, and anything ' +
+            'added inside it, with the content of this form.' }));
+        }
+        body.append(BK.form.build(view.id, view.values, opts));
+        return;
+      }
       body.append(BK.form.build(view.id, values[view.id], opts));
       const id = view.id;
       const name = BK.components[id].name;
@@ -2064,6 +2153,8 @@
     ui.foot.hidden = view.kind === 'home' || view.kind === 'settings';
     ui.nav.hidden = view.kind === 'home';
     ui.quick.hidden = view.kind === 'settings';
+    ui.quick.textContent = view.editing ? 'Update' : 'Insert';
+    ui.insertBtn.textContent = view.editing ? 'Update in page' : 'Insert into page';
     if (view.kind === 'home') renderHome();
     else if (view.kind === 'settings') renderSettings();
     else renderForm();
@@ -2134,14 +2225,17 @@
       b.innerHTML = inner;
       b.title = label;
       b.setAttribute('aria-label', label);
-      b.addEventListener('click', function () { act(what); });
+      b.addEventListener('click', function () { if (what === 'edit') startEdit(); else act(what); });
       return b;
     }
     const TRASH = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" ' +
       'stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 8.5h6.6l.7-8.5M6.7 7v4M9.3 7v4"/></svg>';
     const COPY = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" ' +
       'aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>';
+    const PENCIL = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+      'stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5l.6-3L10.6 3l2.4 2.4-7.5 7.5-3 .6zM9.2 4.4l2.4 2.4"/></svg>';
     const actButtons = [
+      actButton('edit', 'Edit this component in its form', PENCIL),
       actButton('up', 'Move this component up', '↑'),
       actButton('down', 'Move this component down', '↓'),
       actButton('duplicate', 'Make a copy of this component', COPY),
@@ -2163,7 +2257,7 @@
     // The page narrows in step with the panel sliding in.
     const still = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!still) doc.documentElement.style.transition = 'margin-right ' + EASE;
-    ui = { quick: quick, nav: nav, launch: launch, outlineBox: outlineBox, panel: panel, undo: undo, redo: redo, status: status, body: body, foot: foot, who: who, actButtons: actButtons };
+    ui = { quick: quick, nav: nav, launch: launch, outlineBox: outlineBox, panel: panel, undo: undo, redo: redo, status: status, body: body, foot: foot, insertBtn: insertBtn, who: who, actButtons: actButtons };
     renderBody();
   }
 

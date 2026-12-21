@@ -1012,8 +1012,18 @@
     return out;
   };
 
+  // The form values are stored on the component's outer tag as data-bk-v, so
+  // the panel can reopen the form for a component already in the page.
+  // Students do not see the attribute. A single agenda activity stores none:
+  // its section holds the values for all of its activities.
   BK.render = function (id, values, ctx, children) {
-    return components[id].render(values || BK.defaults(id), ctx || BK.defaultContext, children);
+    const v = values || BK.defaults(id);
+    const html = components[id].render(v, ctx || BK.defaultContext, children);
+    if (id === 'agenda-row') return html;
+    return html.replace(/^<([a-z0-9]+)((?:\s[^>]*)?)>/i, function (m, tag, rest) {
+      return '<' + tag + rest + (/data-bk="/.test(rest) ? '' : ' data-bk="' + id + '"') +
+        ' data-bk-v="' + esc(JSON.stringify(v)) + '">';
+    });
   };
 
   // valuesById maps each component id in the template to its field values.
