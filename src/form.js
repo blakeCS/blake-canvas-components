@@ -11,6 +11,8 @@
  *   opts.headingTag   tag for the component name, default 'h2'
  *   opts.title        heading to show in place of the component name
  *   opts.resetTo      function returning the values Reset restores
+ *   opts.pickLink     when given, each address field gets a button that calls
+ *                     it with { image, label, set } to choose a course item
  */
 (function (root) {
   const BK = root.BK;
@@ -75,7 +77,18 @@
     }
     input.value = target[field.key] == null ? '' : target[field.key];
     input.addEventListener('input', function () { set(input.value); });
-    return el('div', { className: 'field' }, [el('label', { textContent: field.label }), input]);
+    const box = el('div', { className: 'field' }, [el('label', { textContent: field.label }), input]);
+    if (field.type === 'url' && opts.pickLink) {
+      // Address fields for pictures are named imageUrl or photo.
+      const image = /image|photo/i.test(field.key);
+      const pick = el('button', { type: 'button', className: 'small pick',
+        textContent: image ? 'Choose a course image' : 'Choose from this course' });
+      pick.addEventListener('click', function () {
+        opts.pickLink({ image: image, label: field.label, set: function (v) { input.value = v; set(v); } });
+      });
+      box.append(pick);
+    }
+    return box;
   }
 
   function listControl(field, target, opts) {

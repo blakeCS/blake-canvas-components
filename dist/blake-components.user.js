@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blake Canvas Components
 // @namespace    blake-canvas-components
-// @version      0.12.0
+// @version      0.13.0
 // @description  Side panel that inserts Blake upper school page components into the Canvas editor.
 // @match        https://blake.instructure.com/*
 // @grant        unsafeWindow
@@ -18,7 +18,7 @@
 (function (root) {
   const BK = (root.BK = root.BK || {});
 
-  BK.version = '0.12.0';
+  BK.version = '0.13.0';
 
   // Each theme: bg (card background), border, accent (icon square, solid
   // button, table header), link, soft (soft button background), line (row
@@ -1261,6 +1261,8 @@
  *   opts.headingTag   tag for the component name, default 'h2'
  *   opts.title        heading to show in place of the component name
  *   opts.resetTo      function returning the values Reset restores
+ *   opts.pickLink     when given, each address field gets a button that calls
+ *                     it with { image, label, set } to choose a course item
  */
 (function (root) {
   const BK = root.BK;
@@ -1325,7 +1327,18 @@
     }
     input.value = target[field.key] == null ? '' : target[field.key];
     input.addEventListener('input', function () { set(input.value); });
-    return el('div', { className: 'field' }, [el('label', { textContent: field.label }), input]);
+    const box = el('div', { className: 'field' }, [el('label', { textContent: field.label }), input]);
+    if (field.type === 'url' && opts.pickLink) {
+      // Address fields for pictures are named imageUrl or photo.
+      const image = /image|photo/i.test(field.key);
+      const pick = el('button', { type: 'button', className: 'small pick',
+        textContent: image ? 'Choose a course image' : 'Choose from this course' });
+      pick.addEventListener('click', function () {
+        opts.pickLink({ image: image, label: field.label, set: function (v) { input.value = v; set(v); } });
+      });
+      box.append(pick);
+    }
+    return box;
   }
 
   function listControl(field, target, opts) {
@@ -1875,6 +1888,13 @@
     '.acts button.danger { color: #a12622; }',
     '.note { margin: 0 0 8px; padding: 8px 10px; background: #eef4fa; border-left: 3px solid #175788; font-size: 12px; line-height: 1.4; color: #222; }',
     '.note.warn { background: #fbf1ef; border-left-color: #a12622; }',
+    '.pick { margin-top: 4px; }',
+    '.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }',
+    '.tabs button[aria-pressed=true] { background: #175788; border-color: #175788; color: #fff; }',
+    '.pick-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; margin-bottom: 4px; text-align: left; font: inherit; font-size: 13px; background: #fff; border: 1px solid #d5d8dc; border-radius: 5px; color: #222; cursor: pointer; overflow-wrap: anywhere; }',
+    '.pick-item:hover, .pick-item:focus-visible { border-color: #175788; background: #f6f9fc; }',
+    '.pick-item img { width: 44px; height: 44px; object-fit: cover; flex-shrink: 0; border-radius: 3px; background: #eceef1; }',
+    '.pick-item small { display: block; font-size: 11px; color: #7a5b2f; }',
     '.mine { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }',
     '.status { min-height: 18px; padding: 6px 12px 0; font-size: 12px; color: #2c5c2b; }',
     '.status.warn { color: #a12622; }',
@@ -2318,7 +2338,7 @@
   }
 
   function go(next) {
-    const direction = next.kind === 'home' ? 'slide-back' : 'slide-fwd';
+    const direction = next.kind === 'home' || view.kind === 'picker' ? 'slide-back' : 'slide-fwd';
     view = next;
     say('');
     renderBody();
@@ -2483,6 +2503,8 @@
       const top = body.scrollTop;
       renderBody();
       body.scrollTop = top;
+    }, pickLink: function (request) {
+      go({ kind: 'picker', from: view, scroll: body.scrollTop, image: request.image, label: request.label, set: request.set });
     } };
     if (view.kind === 'template') {
       const tpl = BK.templates[view.id];
@@ -2533,6 +2555,139 @@
     }
   }
 
+  /* ---------- Choosing a page, assignment, file or image from the course ---------- */
+
+  // Reads a list from the Canvas API as the signed-in teacher. These are
+  // read-only requests to the Canvas site the teacher is already on.
+  const courseLists = {};
+  function courseList(path) {
+    if (courseLists[path]) return courseLists[path];
+    const ctx = context();
+    let request;
+    if (typeof page.BK_FAKE_API === 'function') {
+      request = Promise.resolve(page.BK_FAKE_API(path));
+    } else if (!ctx.courseId) {
+      request = Promise.reject(new Error('This page is not inside a course.'));
+    } else {
+      const all = [];
+      const load = function (url, left) {
+        return root.fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+          .then(function (res) {
+            if (!res.ok) throw new Error('Canvas answered with error ' + res.status + '.');
+            const next = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('Link') || '');
+            return res.text().then(function (text) {
+              Array.prototype.push.apply(all, JSON.parse(text.replace(/^while\(1\);/, '')));
+              return next && left > 1 ? load(next[1], left - 1) : all;
+            });
+          });
+      };
+      request = load(ctx.origin + '/api/v1/courses/' + ctx.courseId + path, 5);
+    }
+    courseLists[path] = request;
+    request.catch(function () { delete courseLists[path]; });
+    return request;
+  }
+
+  function pickerTabs(image) {
+    const ctx = context();
+    const base = ctx.origin + '/courses/' + ctx.courseId;
+    const images = { name: 'Images', path: '/files?content_types[]=image&per_page=100&sort=updated_at&order=desc',
+      item: function (f) { return { title: f.display_name, thumb: f.thumbnail_url, value: base + '/files/' + f.id + '/preview' }; } };
+    if (image) return [images];
+    return [
+      { name: 'Pages', path: '/pages?per_page=100&sort=title',
+        item: function (p) { return { title: p.title, value: p.html_url, note: p.published === false ? 'Not published' : '' }; } },
+      { name: 'Assignments', path: '/assignments?per_page=100&order_by=name',
+        item: function (a) { return { title: a.name, value: a.html_url, note: a.published === false ? 'Not published' : '' }; } },
+      { name: 'Files', path: '/files?per_page=100&sort=updated_at&order=desc',
+        item: function (f) { return { title: f.display_name, value: base + '/files/' + f.id + '?wrap=1' }; } },
+      { name: 'Course', fixed: [
+        { title: 'Course home', value: '{course}' },
+        { title: 'Modules', value: '{course}/modules' },
+        { title: 'Assignments list', value: '{course}/assignments' },
+        { title: 'Grades', value: '{course}/grades' },
+        { title: 'Syllabus', value: '{course}/assignments/syllabus' },
+        { title: 'Announcements', value: '{course}/announcements' },
+      ] },
+    ];
+  }
+
+  function renderPicker() {
+    const body = ui.body;
+    const tabs = pickerTabs(view.image);
+    let current = tabs[0];
+    let query = '';
+    body.append(el('h2', { textContent: view.image ? 'Choose a course image' : 'Choose from this course' }),
+      el('p', { className: 'desc', textContent: 'For: ' + view.label }));
+    const tabRow = el('div', { className: 'tabs' });
+    const search = el('input', { type: 'text', className: 'search', placeholder: 'Search by name' });
+    search.setAttribute('aria-label', 'Search by name');
+    const list = el('div', { className: 'picks' });
+    body.append(tabRow, search, list);
+
+    function choose(item) {
+      const request = view;
+      request.set(item.value);
+      go(request.from);
+      ui.body.scrollTop = request.scroll || 0;
+      say('Filled in the address for "' + item.title + '".');
+    }
+    function draw(items) {
+      list.textContent = '';
+      const q = query.trim().toLowerCase();
+      const shown = items.filter(function (i) { return !q || String(i.title || '').toLowerCase().indexOf(q) !== -1; });
+      if (!shown.length) {
+        list.append(el('p', { className: 'empty', textContent: items.length ? 'Nothing matches "' + query + '".' : 'This course has none.' }));
+        return;
+      }
+      shown.forEach(function (i) {
+        const kids = [];
+        if (i.thumb) {
+          const img = el('img', { src: i.thumb, alt: '' });
+          img.loading = 'lazy';
+          kids.push(img);
+        }
+        const text = el('span', { textContent: i.title || '(no name)' });
+        if (i.note) text.append(el('small', { textContent: i.note }));
+        kids.push(text);
+        const b = el('button', { type: 'button', className: 'pick-item' }, kids);
+        b.addEventListener('click', function () { choose(i); });
+        list.append(b);
+      });
+    }
+    function load() {
+      Array.prototype.forEach.call(tabRow.children, function (b) {
+        b.setAttribute('aria-pressed', String(b.textContent === current.name));
+      });
+      if (current.fixed) { draw(current.fixed); return; }
+      const tab = current;
+      list.textContent = '';
+      list.append(el('p', { className: 'empty', textContent: 'Loading ' + tab.name.toLowerCase() + '…' }));
+      courseList(tab.path).then(function (rows) {
+        if (current !== tab || view.kind !== 'picker') return;
+        tab.items = rows.map(tab.item);
+        draw(tab.items);
+      }, function (err) {
+        if (current !== tab || view.kind !== 'picker') return;
+        list.textContent = '';
+        list.append(el('p', { className: 'empty', textContent:
+          'The list could not be loaded. ' + (err && err.message ? err.message : '') +
+          ' You can still paste an address into the form.' }));
+      });
+    }
+    tabs.forEach(function (t) {
+      const b = el('button', { type: 'button', className: 'small', textContent: t.name });
+      b.addEventListener('click', function () { current = t; load(); });
+      tabRow.append(b);
+    });
+    tabRow.hidden = tabs.length < 2;
+    search.addEventListener('input', function () {
+      query = search.value;
+      draw(current.fixed || current.items || []);
+    });
+    load();
+  }
+
   function renderSettings() {
     const body = ui.body;
     body.append(el('h2', { textContent: 'Settings' }),
@@ -2568,13 +2723,15 @@
 
   function renderBody() {
     ui.body.textContent = '';
-    ui.foot.hidden = view.kind === 'home' || view.kind === 'settings';
+    ui.foot.hidden = view.kind === 'home' || view.kind === 'settings' || view.kind === 'picker';
+    ui.back.textContent = view.kind === 'picker' ? '← Back to the form' : '← All components';
     ui.nav.hidden = view.kind === 'home';
-    ui.quick.hidden = view.kind === 'settings';
+    ui.quick.hidden = view.kind === 'settings' || view.kind === 'picker';
     ui.quick.textContent = view.editing ? 'Update' : 'Insert';
     ui.insertBtn.textContent = view.editing ? 'Update in page' : 'Insert into page';
     if (view.kind === 'home') renderHome();
     else if (view.kind === 'settings') renderSettings();
+    else if (view.kind === 'picker') renderPicker();
     else renderForm();
   }
 
@@ -2621,7 +2778,7 @@
 
     // Sits above the scrolling area, so it stays visible in a long form.
     const back = el('button', { type: 'button', className: 'back', textContent: '← All components' });
-    back.addEventListener('click', function () { go({ kind: 'home' }); });
+    back.addEventListener('click', function () { go(view.kind === 'picker' ? view.from : { kind: 'home' }); });
     // A second Insert button at the top of a form, so a teacher who wants the
     // component as it is does not have to reach the bottom of the panel.
     const quick = el('button', { type: 'button', className: 'quick', textContent: 'Insert' });
@@ -2675,7 +2832,7 @@
     // The page narrows in step with the panel sliding in.
     const still = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!still) doc.documentElement.style.transition = 'margin-right ' + EASE;
-    ui = { quick: quick, nav: nav, launch: launch, outlineBox: outlineBox, panel: panel, undo: undo, redo: redo, status: status, body: body, foot: foot, insertBtn: insertBtn, who: who, actButtons: actButtons };
+    ui = { quick: quick, nav: nav, launch: launch, outlineBox: outlineBox, panel: panel, undo: undo, redo: redo, status: status, body: body, foot: foot, back: back, insertBtn: insertBtn, who: who, actButtons: actButtons };
     renderBody();
   }
 

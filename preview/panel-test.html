@@ -79,6 +79,31 @@
     },
   };
   window.tinymce = { activeEditor: ed };
+
+  // Sample answers in place of the Canvas API, so the course picker can be
+  // tried on this page. Nothing here is real course data.
+  window.BK_FAKE_API = function (path) {
+    const box = function (color) {
+      return 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="' + color + '"/></svg>');
+    };
+    if (path.indexOf('/pages') === 0) return [
+      { title: 'Unit 4 Homepage', html_url: 'https://canvas.test/courses/1/pages/unit-4-homepage', published: true },
+      { title: 'Lab safety', html_url: 'https://canvas.test/courses/1/pages/lab-safety', published: false },
+    ];
+    if (path.indexOf('/assignments') === 0) return [
+      { name: 'Essay draft', html_url: 'https://canvas.test/courses/1/assignments/101', published: true },
+      { name: 'Unit 4 quiz', html_url: 'https://canvas.test/courses/1/assignments/102', published: true },
+    ];
+    if (path.indexOf('content_types') !== -1) return [
+      { id: 11, display_name: 'banner-fall.png', thumbnail_url: box('#3d6f3a') },
+      { id: 12, display_name: 'teacher-photo.jpg', thumbnail_url: box('#175788') },
+    ];
+    return [
+      { id: 21, display_name: 'syllabus.pdf' },
+      { id: 11, display_name: 'banner-fall.png' },
+    ];
+  };
 })();
 </script>
 <script src="../dist/blake-components.user.js"></script>
