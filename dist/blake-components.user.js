@@ -1,11 +1,13 @@
 // ==UserScript==
 // @name         Blake Canvas Components
 // @namespace    blake-canvas-components
-// @version      0.10.0
+// @version      0.10.1
 // @description  Side panel that inserts Blake upper school page components into the Canvas editor.
 // @match        https://blake.instructure.com/*
 // @grant        unsafeWindow
 // @run-at       document-idle
+// @updateURL    https://raw.githubusercontent.com/blakeCS/blake-canvas-components/main/dist/blake-components.user.js
+// @downloadURL  https://raw.githubusercontent.com/blakeCS/blake-canvas-components/main/dist/blake-components.user.js
 // @noframes
 // ==/UserScript==
 
@@ -16,7 +18,7 @@
 (function (root) {
   const BK = (root.BK = root.BK || {});
 
-  BK.version = '0.10.0';
+  BK.version = '0.10.1';
 
   // Each theme: bg (card background), border, accent (icon square, solid
   // button, table header), link, soft (soft button background), line (row

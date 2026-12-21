@@ -14,6 +14,8 @@ cat > "$OUT" <<EOF
 // @match        https://blake.instructure.com/*
 // @grant        unsafeWindow
 // @run-at       document-idle
+// @updateURL    https://raw.githubusercontent.com/blakeCS/blake-canvas-components/main/dist/blake-components.user.js
+// @downloadURL  https://raw.githubusercontent.com/blakeCS/blake-canvas-components/main/dist/blake-components.user.js
 // @noframes
 // ==/UserScript==
 
