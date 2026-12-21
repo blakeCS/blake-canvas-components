@@ -20,5 +20,5 @@ cat > "$OUT" <<EOF
 // ==/UserScript==
 
 EOF
-cat src/tokens.js src/parts.js src/components.js src/form.js src/panel.js >> "$OUT"
+cat src/tokens.js src/parts.js src/components.js src/form.js src/edit.js src/panel.js >> "$OUT"
 echo "Built $OUT (version $VERSION)"

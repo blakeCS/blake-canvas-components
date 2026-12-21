@@ -571,13 +571,11 @@
     if (!BK.components[id] || !stored || typeof stored !== 'object') {
       return say('The saved settings for this component could not be read. Change it in the page instead.', true);
     }
-    const vals = Object.assign(BK.defaults(id), stored);
-    // Compare the page's text with what the stored values produce. A
-    // difference means someone typed in the component after inserting it.
-    const holder = ed.getDoc().createElement('div');
-    holder.innerHTML = BK.render(id, vals, context(), slotContents(node));
-    const changed = plainText(holder) !== plainText(node);
-    go({ kind: 'component', id: id, editing: node, values: vals, changed: changed });
+    // The form opens with the page's current text, not the text the
+    // component was inserted with.
+    const vals = BK.edit.readBack(ed.getDoc(), id, stored, node, context());
+    const changed = BK.edit.losesContent(ed.getDoc(), id, vals, node, context(), slotContents(node));
+    go({ kind: 'component', id: id, editing: node, values: vals, baseline: JSON.parse(JSON.stringify(vals)), changed: changed });
   }
 
   function updateCurrent() {
@@ -589,12 +587,12 @@
     }
     let fresh = null;
     ed.undoManager.transact(function () {
-      const holder = ed.getDoc().createElement('div');
-      holder.innerHTML = BK.render(view.id, view.values, context(), slotContents(node));
-      fresh = holder.firstElementChild;
+      fresh = BK.edit.rebuild(ed.getDoc(), view.id, view.values, view.baseline, node, context(), slotContents(node));
       node.parentNode.replaceChild(fresh, node);
+      tidyAgendaRows(fresh.querySelector('.bk-agenda-rows'));
     });
     view.editing = fresh;
+    view.baseline = JSON.parse(JSON.stringify(view.values));
     if (view.changed) { view.changed = false; renderBody(); }
     cursorInto(ed, fresh);
     if (ed.nodeChanged) ed.nodeChanged();
@@ -706,11 +704,12 @@
       if (view.editing) {
         const what = BK.components[view.id].name;
         body.append(el('p', { className: 'note', textContent:
-          'You are editing the ' + what + ' that is already in the page. Update rebuilds it from this form.' }));
+          'You are editing the ' + what + ' that is already in the page. The form shows its current text. ' +
+          'Update keeps formatting and links in any text you do not change here.' }));
         if (view.changed) {
           body.append(el('p', { className: 'note warn', textContent:
-            'Its text was changed in the page after it was inserted. Update replaces those changes, and anything ' +
-            'added inside it, with the content of this form.' }));
+            'Something was added or changed inside this component that the form cannot keep exactly. ' +
+            'After Update, check the component in the page. Undo reverses the update.' }));
         }
         body.append(BK.form.build(view.id, view.values, opts));
         return;
