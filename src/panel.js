@@ -180,6 +180,7 @@
     daily: ['▤', BK.themes.blue.accent],
     table: ['▦', BK.themes.blue.accent],
     collapsible: ['▾', BK.themes.blue.accent],
+    image: ['▨', GREY],
     'image-text': ['▣', GREY],
     credits: ['©', GREY],
     card: ['▢', BK.themes.blue.accent],

@@ -376,6 +376,44 @@
   });
 
   define({
+    id: 'image',
+    name: 'Image',
+    group: 'Basic',
+    description: 'A picture on its own, with an optional caption under it.',
+    fields: [
+      { key: 'imageUrl', label: 'Image address (blank shows a placeholder)', type: 'url', default: '' },
+      { key: 'alt', label: 'Image description for screen readers', type: 'text', default: '' },
+      { key: 'width', label: 'Image width', type: 'choice', default: '100',
+        options: [['25', 'Quarter of the page'], ['33', 'Third of the page'], ['50', 'Half of the page'],
+          ['75', 'Three quarters of the page'], ['100', 'Full width']] },
+      { key: 'align', label: 'Position', type: 'choice', default: 'center',
+        options: [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] },
+      { key: 'caption', label: 'Caption (blank hides it)', type: 'text', default: '' },
+      { key: 'rounded', label: 'Round the corners', type: 'toggle', default: true },
+    ],
+    render: function (v) {
+      const side = v.align === 'left' ? '0 auto 0 0' : v.align === 'right' ? '0 0 0 auto' : '0 auto';
+      const radius = v.rounded ? ' border-radius: 4px;' : '';
+      const image = String(v.imageUrl || '').trim()
+        ? '<img style="display: block; width: 100%; height: auto;' + radius + '" src="' + P.safeUrl(v.imageUrl) +
+          '" alt="' + esc(v.alt) + '">'
+        : '<span style="display: flex; align-items: center; justify-content: center; height: 160px; ' +
+          'background-color: #d9dee3; color: #616161; font-size: 14px; border: 1px solid #e4e4e4;' + radius +
+          '">[ Image ]</span>';
+      return (
+        '<div' + P.mark('image') + ' style="margin: 0 0 16px 0;">' +
+        // The image fills this box, and the box sets the width and position.
+        '<div style="width: ' + (Number(v.width) || 100) + '%; margin: ' + side + ';">' + image +
+        (String(v.caption || '').trim()
+          ? '<p style="margin: 6px 0 0 0; font-size: 13px; line-height: 1.4; color: ' + C.muted +
+            '; text-align: center;">' + esc(v.caption) + '</p>'
+          : '') +
+        '</div></div>'
+      );
+    },
+  });
+
+  define({
     id: 'image-text',
     name: 'Image with wrapped text',
     group: 'Basic',
