@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Blake Canvas Components
 // @namespace    blake-canvas-components
-// @version      0.14.0
+// @version      0.14.1
 // @description  Side panel that inserts Blake upper school page components into the Canvas editor.
 // @match        https://blake.instructure.com/*
 // @grant        unsafeWindow
@@ -18,7 +18,7 @@
 (function (root) {
   const BK = (root.BK = root.BK || {});
 
-  BK.version = '0.14.0';
+  BK.version = '0.14.1';
 
   // Each theme: bg (card background), border, accent (icon square, solid
   // button, table header), link, soft (soft button background), line (row
@@ -632,14 +632,14 @@
       { key: 'alt', label: 'Image description for screen readers', type: 'text', default: '' },
       { key: 'side', label: 'Image side', type: 'choice', default: 'left', options: [['left', 'Left'], ['right', 'Right']] },
       { key: 'width', label: 'Image width', type: 'choice', default: '33',
-        options: [['25', 'Quarter of the page'], ['33', 'Third of the page'], ['45', 'Almost half']] },
+        options: [['25', 'Quarter of the page'], ['33', 'Third of the page'], ['50', 'Half of the page']] },
       { key: 'text', label: 'Text (blank line between paragraphs)', type: 'textarea',
         default: '[Text that wraps around the image. Add more paragraphs in the page after inserting.]' },
     ],
     render: function (v) {
       const right = v.side === 'right';
       const box = 'float: ' + (right ? 'right' : 'left') + '; width: ' + (Number(v.width) || 33) +
-        '%; max-width: 360px; margin: 4px ' + (right ? '0 10px 18px' : '18px 10px 0') + '; border-radius: 4px;';
+        '%; margin: 4px ' + (right ? '0 10px 18px' : '18px 10px 0') + '; border-radius: 4px;';
       const image = String(v.imageUrl || '').trim()
         ? '<img style="' + box + ' height: auto;" src="' + P.safeUrl(v.imageUrl) + '" alt="' + esc(v.alt) + '">'
         : '<span style="' + box + ' display: flex; align-items: center; justify-content: center; height: 140px; ' +

@@ -5,7 +5,7 @@
 (function (root) {
   const BK = (root.BK = root.BK || {});
 
-  BK.version = '0.14.0';
+  BK.version = '0.14.1';
 
   // Each theme: bg (card background), border, accent (icon square, solid
   // button, table header), link, soft (soft button background), line (row
